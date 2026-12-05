@@ -1,0 +1,91 @@
+# Demo de bout en bout Argo Events -> Argo Workflows :
+#   POST http://webhook-eventsource-svc.argo.svc:12000/hello
+#     -> EventSource "webhook" -> EventBus -> Sensor "hello"
+#     -> Workflow "hello-xxxxx" qui affiche le champ "message" du corps.
+# Declenchement manuel uniquement (aucun bruit periodique), service ClusterIP
+# non expose. Mode d'emploi : plateforme/README.md.
+apiVersion: argoproj.io/v1alpha1
+kind: EventSource
+metadata:
+  name: webhook
+  namespace: argo
+spec:
+  # Service ClusterIP genere par Argo Events, joignable seulement depuis le
+  # cluster (ou par kubectl port-forward).
+  service:
+    ports:
+      - port: 12000
+        targetPort: 12000
+  webhook:
+    hello:
+      port: "12000"
+      endpoint: /hello
+      method: POST
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Sensor
+metadata:
+  name: hello
+  namespace: argo
+spec:
+  template:
+    serviceAccountName: operate-workflow-sa
+  dependencies:
+    - name: hello-dep
+      eventSourceName: webhook
+      eventName: hello
+  triggers:
+    - template:
+        name: hello-workflow
+        # Trigger k8s generique (creation de l'objet Workflow) : n'exige que
+        # le droit "create workflows", pas la CLI argo du trigger argoWorkflow.
+        k8s:
+          operation: create
+          source:
+            resource:
+              apiVersion: argoproj.io/v1alpha1
+              kind: Workflow
+              metadata:
+                generateName: hello-
+                namespace: argo
+              spec:
+                entrypoint: dire
+                arguments:
+                  parameters:
+                    - name: message
+                      value: bonjour
+                securityContext:
+                  runAsNonRoot: true
+                  runAsUser: 65534
+                  runAsGroup: 65534
+                  seccompProfile:
+                    type: RuntimeDefault
+                templates:
+                  - name: dire
+                    inputs:
+                      parameters:
+                        - name: message
+                    container:
+                      # Meme image et meme digest que l'init container de
+                      # charts/qbittorrent (variante arm64 verifiee par la CI).
+                      image: busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
+                      command: [echo]
+                      args: ["{{inputs.parameters.message}}"]
+                      securityContext:
+                        allowPrivilegeEscalation: false
+                        readOnlyRootFilesystem: true
+                        capabilities:
+                          drop: [ALL]
+                      resources:
+                        requests:
+                          cpu: 10m
+                          memory: 16Mi
+                        limits:
+                          memory: 32Mi
+          parameters:
+            - src:
+                dependencyName: hello-dep
+                dataKey: body.message
+                # Valeur si le corps n'a pas de champ "message".
+                value: bonjour
+              dest: spec.arguments.parameters.0.value

@@ -1,0 +1,84 @@
+# Values du chart argo-helm/argo-workflows 2.0.20 (Argo Workflows v4.1.7).
+
+images:
+  # Defaut "Always" : un pull a chaque pod de workflow, sur le quota anonyme
+  # de quay.io, pour des tags de toute facon epingles par le chart.
+  pullPolicy: IfNotPresent
+
+crds:
+  install: true
+  keep: true
+  # full: true installe les CRD par un Job hook pre-install/pre-upgrade, que
+  # ArgoCD convertit en PreSync et relance a chaque synchronisation, et dont
+  # il ne suit pas les CRD. Les CRD minifiees sont des objets normaux du chart,
+  # suivis par ArgoCD et proteges par l'annotation ci-dessous.
+  full: false
+  annotations:
+    argocd.argoproj.io/sync-options: Delete=false,Prune=false
+
+# Roles agreges argo-workflows-admin/edit/view : derive dans ArgoCD (regles
+# reecrites par le controleur d'agregation) et inutiles, l'acces UI passe par
+# le Role argo-ui de plateforme/argo/.
+createAggregateRoles: false
+
+workflow:
+  # Compte de service des pods de workflow, cree avec son Role dans chaque
+  # namespace de controller.workflowNamespaces.
+  serviceAccount:
+    create: true
+    name: argo-workflow
+  rbac:
+    create: true
+
+controller:
+  # Les workflows ne tournent que dans "argo" (et non dans "default").
+  workflowNamespaces:
+    - argo
+  workflowDefaults:
+    spec:
+      serviceAccountName: argo-workflow
+      # Pods supprimes 10 min apres la fin : moins que les 15 min de grace de
+      # l'alerte POD de homelab-watch, qui signalerait sinon chaque pod en
+      # erreur oublie. Les journaux restent lisibles pendant ces 10 min.
+      podGC:
+        strategy: OnPodCompletion
+        deleteDelayDuration: 10m
+      # Objets Workflow gardes 24 h (historique dans l'UI), sans archive.
+      ttlStrategy:
+        secondsAfterCompletion: 86400
+  resources:
+    requests:
+      cpu: 20m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+
+executor:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+
+server:
+  # HTTPS avec certificat auto-signe genere par argo-server : le jeton
+  # "Bearer" ne circule pas en clair sur le LAN.
+  secure: true
+  # client : chaque utilisateur presente son propre jeton de ServiceAccount,
+  # pas de compte partage cote serveur (mode "server").
+  authModes:
+    - client
+  serviceType: NodePort
+  serviceNodePort: 32746
+  resources:
+    requests:
+      cpu: 10m
+      memory: 48Mi
+    limits:
+      memory: 160Mi
+
+# Pas de depot d'artefacts (MinIO/S3) : seuls les workflows qui en echangent
+# en ont besoin, et la demo de plateforme/argo/ n'en utilise pas.
+artifactRepository:
+  archiveLogs: false

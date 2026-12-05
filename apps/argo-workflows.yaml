@@ -1,0 +1,39 @@
+# Argo Workflows : moteur de workflows (pods enchaines). UI sur le LAN :
+# https://192.168.1.51:32746, connexion par jeton (cf. plateforme/README.md).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: argo-workflows
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: default
+  sources:
+    - repoURL: https://argoproj.github.io/argo-helm
+      chart: argo-workflows
+      targetRevision: 2.0.20
+      helm:
+        releaseName: argo-workflows
+        valueFiles:
+          - $values/plateforme/values/argo-workflows.yaml
+    - repoURL: https://github.com/muchiny/media-stack-k8s.git
+      targetRevision: HEAD
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argo
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      # CRD workflowtasksets ~660 Ko meme minifiee.
+      - ServerSideApply=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m

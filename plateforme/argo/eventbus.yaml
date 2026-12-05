@@ -1,0 +1,32 @@
+# Bus d'evenements des EventSource/Sensor du namespace "argo" (JetStream).
+# Un seul replica : le controleur Argo Events v1.9.11 l'accepte et genere
+# alors une config NATS non clusterisee (le minimum de 3 ne vaut que pour un
+# cluster NATS). Donnees ephemeres (24 h) : non sauvegardees.
+apiVersion: argoproj.io/v1alpha1
+kind: EventBus
+metadata:
+  name: default
+  namespace: argo
+spec:
+  jetstream:
+    # Doit correspondre EXACTEMENT a une entree de configs.jetstream.versions
+    # du chart argo-events (nats:2.10.29).
+    version: "2.10.29"
+    replicas: 1
+    streamConfig: |
+      maxMsgs: 100000
+      maxAge: 24h
+      maxBytes: 256MB
+      replicas: 1
+      duplicates: 300s
+    persistence:
+      storageClassName: local-path
+      accessMode: ReadWriteOnce
+      volumeSize: 1Gi
+    containerTemplate:
+      resources:
+        requests:
+          cpu: 10m
+          memory: 64Mi
+        limits:
+          memory: 256Mi

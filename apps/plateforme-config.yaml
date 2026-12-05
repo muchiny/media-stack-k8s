@@ -1,0 +1,36 @@
+# Objets Argo du namespace "argo" (EventBus, demo webhook -> Workflow, RBAC
+# et compte de connexion a l'UI Workflows). Separe des charts : ses CRD
+# (EventBus, EventSource, Sensor) viennent des Applications argo-events et
+# argo-workflows, synchronisees avant (vague 1).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: plateforme-config
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/muchiny/media-stack-k8s.git
+    targetRevision: HEAD
+    path: plateforme/argo
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argo
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+      # Au premier deploiement, les CRD peuvent arriver apres : le retry
+      # ci-dessous reprend la synchronisation une fois qu'elles existent.
+      - SkipDryRunOnMissingResource=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m

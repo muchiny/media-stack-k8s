@@ -1,0 +1,90 @@
+# RBAC du namespace "argo".
+
+# 1. Compte du Sensor : creer des Workflows (exemple examples/rbac/sensor-rbac.yaml
+#    d'Argo Events, restreint ici aux seuls Workflows et au namespace "argo").
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: operate-workflow-sa
+  namespace: argo
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: operate-workflow-role
+  namespace: argo
+rules:
+  - apiGroups: [argoproj.io]
+    resources: [workflows]
+    verbs: [create, get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: operate-workflow-role-binding
+  namespace: argo
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: operate-workflow-role
+subjects:
+  - kind: ServiceAccount
+    name: operate-workflow-sa
+    namespace: argo
+---
+# 2. Connexion a l'UI Argo Workflows (mode d'authentification "client") :
+#    le jeton de ce compte se colle dans l'UI, precede de "Bearer ".
+#    Droits limites au namespace "argo".
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: argo-ui
+  namespace: argo
+---
+# Jeton longue duree rempli par Kubernetes (le manifeste ne contient aucun
+# secret). Le lire : cf. plateforme/README.md. Pour le revoquer, supprimer
+# l'objet : ArgoCD le recree avec un nouveau jeton.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: argo-ui-token
+  namespace: argo
+  annotations:
+    kubernetes.io/service-account.name: argo-ui
+type: kubernetes.io/service-account-token
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: argo-ui
+  namespace: argo
+rules:
+  - apiGroups: [argoproj.io]
+    resources:
+      - workflows
+      - workflows/finalizers
+      - workflowtemplates
+      - cronworkflows
+      - workfloweventbindings
+      - workflowtaskresults
+      - eventsources
+      - sensors
+      - eventbus
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [""]
+    resources: [pods, pods/log, events]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: argo-ui
+  namespace: argo
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: argo-ui
+subjects:
+  - kind: ServiceAccount
+    name: argo-ui
+    namespace: argo

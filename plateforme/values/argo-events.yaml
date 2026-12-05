@@ -1,0 +1,35 @@
+# Values du chart argo-helm/argo-events 2.4.28 (Argo Events v1.9.11).
+
+crds:
+  install: true
+  keep: true
+  annotations:
+    argocd.argoproj.io/sync-options: Delete=false,Prune=false
+
+configs:
+  jetstream:
+    # Defauts des EventBus JetStream. Un seul noeud : 1 replica de flux.
+    # (Le commentaire amont "requires minimal 3" ne vaut que pour un cluster
+    # NATS ; le controleur v1.9.11 accepte 1 et passe alors en config
+    # nats.conf non clusterisee, cf. installer/jetstream.go.)
+    streamConfig:
+      replicas: 1
+      maxAge: 24h
+      maxBytes: 256MB
+      # Le defaut 1000000 est rendu "1e+06" par toYaml (flottant), que le
+      # parseur de la config NATS peut refuser. 100000 reste en entier.
+      maxMsgs: 100000
+
+controller:
+  replicas: 1
+  resources:
+    requests:
+      cpu: 10m
+      memory: 48Mi
+    limits:
+      memory: 160Mi
+
+# Webhook d'admission (validation des EventBus/EventSource/Sensor) : off par
+# defaut ; la CI kubeconform valide deja les manifestes.
+webhook:
+  enabled: false

@@ -1,0 +1,44 @@
+# cert-manager : emet les certificats auto-signes des serveurs API et webhooks
+# de Kargo (Issuer namespace cree par le chart Kargo). Prerequis de Kargo.
+#
+# Chart amont + values de ce depot (multi-source, ref "values"). Version
+# epinglee : Renovate n'est pas installe sur le depot, rien ne la montera seul.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cert-manager
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: default
+  sources:
+    - repoURL: https://charts.jetstack.io
+      chart: cert-manager
+      # Le "v" fait partie de la version du chart jetstack.
+      targetRevision: v1.21.3
+      helm:
+        releaseName: cert-manager
+        valueFiles:
+          - $values/plateforme/values/cert-manager.yaml
+    - repoURL: https://github.com/muchiny/media-stack-k8s.git
+      targetRevision: HEAD
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cert-manager
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      # CRD Issuer/ClusterIssuer ~325 Ko : au-dela de la limite de 256 Ko de
+      # l'annotation last-applied d'un apply client-side.
+      - ServerSideApply=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m

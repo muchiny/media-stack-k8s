@@ -1,0 +1,38 @@
+# Values du chart jetstack/cert-manager v1.21.3 (Application apps/cert-manager.yaml).
+
+crds:
+  enabled: true
+  # helm.sh/resource-policy: keep -- supprimer le chart ne supprime pas les
+  # CRD, donc pas les Certificate/Issuer qui en dependent.
+  keep: true
+
+# Job post-install : ArgoCD le convertit en hook PostSync et le relancerait a
+# chaque synchronisation. La verification se fait a la main (Certificate de
+# test), cf. plateforme/README.md.
+startupapicheck:
+  enabled: false
+
+# Les charts amont n'ont aucune valeur par defaut : sans requests, le
+# scheduler ne reserve rien sur le Pi (8 Gi partages avec Plex).
+resources:
+  requests:
+    cpu: 10m
+    memory: 48Mi
+  limits:
+    memory: 128Mi
+
+webhook:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 24Mi
+    limits:
+      memory: 64Mi
+
+cainjector:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 48Mi
+    limits:
+      memory: 160Mi

@@ -1,0 +1,44 @@
+# Argo Rollouts : execute les AnalysisRun des verifications Kargo (Kargo cree
+# les AnalysisRun, c'est le controleur Rollouts qui lance les Jobs).
+#
+# Plex et qBittorrent ne sont PAS des Rollout : hostNetwork/hostPort,
+# strategie Recreate et un seul replica rendent tout canary impossible.
+#
+# Doit etre installe AVANT Kargo : Kargo ne detecte les CRD Rollouts qu'a son
+# demarrage et desactive sinon l'integration (redemarrer kargo-controller).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: argo-rollouts
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: default
+  sources:
+    - repoURL: https://argoproj.github.io/argo-helm
+      chart: argo-rollouts
+      targetRevision: 2.43.12
+      helm:
+        releaseName: argo-rollouts
+        valueFiles:
+          - $values/plateforme/values/argo-rollouts.yaml
+    - repoURL: https://github.com/muchiny/media-stack-k8s.git
+      targetRevision: HEAD
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argo-rollouts
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m

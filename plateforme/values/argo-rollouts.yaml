@@ -1,0 +1,29 @@
+# Values du chart argo-helm/argo-rollouts 2.43.12 (Argo Rollouts v1.10.2).
+
+installCRDs: true
+keepCRDs: true
+# Un retrait de l'Application (ou un rendu de chart sans CRD) ne doit jamais
+# supprimer les CRD : ce serait supprimer en cascade toutes les AnalysisRun.
+crdAnnotations:
+  argocd.argoproj.io/sync-options: Delete=false,Prune=false
+
+# Roles agreges admin/edit/view : inutiles ici (personne d'autre que les
+# controleurs ne manipule ces objets) et source de derive dans ArgoCD, le
+# controleur d'agregation reecrivant leurs regles.
+createClusterAggregateRoles: false
+
+controller:
+  # Un seul noeud : un 2e replica (defaut) ne protege de rien.
+  replicas: 1
+  resources:
+    requests:
+      cpu: 20m
+      memory: 64Mi
+    limits:
+      memory: 192Mi
+
+# Pas d'objet Rollout dans ce cluster : le dashboard n'aurait rien a montrer
+# (il n'affiche pas les AnalysisRun, que l'UI Kargo presente deja), et il n'a
+# aucune authentification.
+dashboard:
+  enabled: false

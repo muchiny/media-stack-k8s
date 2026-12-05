@@ -55,6 +55,11 @@ nodeSelector:
   kubernetes.io/arch: arm64
 networkPolicy:
   enabled: true
+  # Namespaces autorises en plus du LAN et de Traefik sur la WebUI (8080).
+  # "media" = projet Kargo : ses AnalysisRun verifient que la WebUI repond
+  # apres chaque promotion d'image (kargo/media/analysis-templates.yaml).
+  webuiFromNamespaces:
+    - media
 ingress:
   enabled: true
   host: qbit.local

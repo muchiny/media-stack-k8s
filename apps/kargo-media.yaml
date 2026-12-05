@@ -1,0 +1,35 @@
+# Projet Kargo "media" (kargo/media/) : Warehouses, Stages, PromotionTask et
+# AnalysisTemplates de plex et qbittorrent.
+#
+# PAS de CreateNamespace : le namespace media est declare dans
+# kargo/media/project.yaml avec le label kargo.akuity.io/project, sans lequel
+# Kargo refuserait de l'adopter.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kargo-media
+  namespace: argocd
+  annotations:
+    # Apres l'Application kargo (vague 2) : CRD et webhooks Kargo requis.
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/muchiny/media-stack-k8s.git
+    targetRevision: HEAD
+    path: kargo/media
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: media
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m

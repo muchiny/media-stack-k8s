@@ -1,0 +1,115 @@
+# Verifications apres promotion : l'application repond-elle vraiment avec la
+# nouvelle image ? (argocd-image-updater ne verifiait rien.) Kargo cree une
+# AnalysisRun dans le namespace media, Argo Rollouts lance le Job ci-dessous.
+#
+# Le Job reessaie pendant ~3 min (redemarrage en Recreate). Il est supprime
+# 10 min apres sa fin (ttlSecondsAfterFinished) : avant les 15 min de grace de
+# l'alerte POD de homelab-watch. Un echec reste visible dans Kargo (Stage
+# "verification Failed") et declenche l'alerte KARGO.
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: plex-repond
+  namespace: media
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  metrics:
+    - name: plex-identity
+      provider:
+        job:
+          spec:
+            backoffLimit: 0
+            ttlSecondsAfterFinished: 600
+            template:
+              spec:
+                restartPolicy: Never
+                automountServiceAccountToken: false
+                securityContext:
+                  runAsNonRoot: true
+                  runAsUser: 65534
+                  runAsGroup: 65534
+                  seccompProfile:
+                    type: RuntimeDefault
+                containers:
+                  - name: wget
+                    # Meme image et meme digest que l'init container de
+                    # charts/qbittorrent (variante arm64 verifiee par la CI).
+                    image: busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
+                    # Plex est en hostNetwork : le Service media-plex pointe
+                    # sur l'IP du noeud (le pare-feu accepte 10.42.0.0/16).
+                    command:
+                      - sh
+                      - -c
+                      - |
+                        for i in $(seq 1 18); do
+                          if wget -q -T 5 -O /dev/null http://media-plex.media-stack.svc:32400/identity; then
+                            echo "Plex repond (essai $i)"; exit 0
+                          fi
+                          sleep 10
+                        done
+                        echo "Plex ne repond pas apres 3 min"; exit 1
+                    securityContext:
+                      allowPrivilegeEscalation: false
+                      readOnlyRootFilesystem: true
+                      capabilities:
+                        drop: [ALL]
+                    resources:
+                      requests:
+                        cpu: 10m
+                        memory: 16Mi
+                      limits:
+                        memory: 32Mi
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: qbittorrent-repond
+  namespace: media
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  metrics:
+    - name: qbittorrent-webui
+      provider:
+        job:
+          spec:
+            backoffLimit: 0
+            ttlSecondsAfterFinished: 600
+            template:
+              spec:
+                restartPolicy: Never
+                automountServiceAccountToken: false
+                securityContext:
+                  runAsNonRoot: true
+                  runAsUser: 65534
+                  runAsGroup: 65534
+                  seccompProfile:
+                    type: RuntimeDefault
+                containers:
+                  - name: wget
+                    image: busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
+                    # Page de connexion de la WebUI (200 sans authentification).
+                    # Autorise par networkPolicy.webuiFromNamespaces du chart.
+                    command:
+                      - sh
+                      - -c
+                      - |
+                        for i in $(seq 1 18); do
+                          if wget -q -T 5 -O /dev/null http://media-qbittorrent-webui.media-stack.svc:8080/; then
+                            echo "qBittorrent repond (essai $i)"; exit 0
+                          fi
+                          sleep 10
+                        done
+                        echo "qBittorrent ne repond pas apres 3 min"; exit 1
+                    securityContext:
+                      allowPrivilegeEscalation: false
+                      readOnlyRootFilesystem: true
+                      capabilities:
+                        drop: [ALL]
+                    resources:
+                      requests:
+                        cpu: 10m
+                        memory: 16Mi
+                      limits:
+                        memory: 32Mi

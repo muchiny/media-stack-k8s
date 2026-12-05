@@ -1,0 +1,58 @@
+# Un seul environnement (le Pi) : un Stage par application, alimente
+# directement par sa Warehouse. Apres chaque promotion, Kargo attend que
+# l'Application ArgoCD soit Synced/Healthy puis lance la verification.
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Stage
+metadata:
+  name: plex
+  namespace: media
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  requestedFreight:
+    - origin:
+        kind: Warehouse
+        name: plex
+      sources:
+        direct: true
+  promotionTemplate:
+    spec:
+      vars:
+        - name: app
+          value: plex
+        - name: imageRepo
+          value: lscr.io/linuxserver/plex
+      steps:
+        - task:
+            name: monter-image
+  verification:
+    analysisTemplates:
+      - name: plex-repond
+---
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Stage
+metadata:
+  name: qbittorrent
+  namespace: media
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  requestedFreight:
+    - origin:
+        kind: Warehouse
+        name: qbittorrent
+      sources:
+        direct: true
+  promotionTemplate:
+    spec:
+      vars:
+        - name: app
+          value: qbittorrent
+        - name: imageRepo
+          value: ghcr.io/qbittorrent/docker-qbittorrent-nox
+      steps:
+        - task:
+            name: monter-image
+  verification:
+    analysisTemplates:
+      - name: qbittorrent-repond

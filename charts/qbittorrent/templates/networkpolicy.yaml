@@ -24,6 +24,11 @@ spec:
           podSelector:
             matchLabels:
               app.kubernetes.io/name: traefik
+        {{- range .Values.networkPolicy.webuiFromNamespaces }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ . | quote }}
+        {{- end }}
       ports:
         - protocol: TCP
           port: 8080

@@ -1,0 +1,41 @@
+# Projet Kargo "media" : promotion des images de plex et qbittorrent.
+#
+# Le namespace est declare ici, avec le label qui autorise Kargo a l'adopter
+# (sans lui, Kargo refuse un namespace preexistant). Il porte aussi le Secret
+# github-app (identifiants Git), cree a la main, jamais dans Git.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: media
+  labels:
+    kargo.akuity.io/project: "true"
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+---
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Project
+metadata:
+  name: media
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+---
+# Politique de promotion. autoPromotionEnabled : Kargo promeut seul tout
+# nouveau Freight (nouvelle image) dans le Stage, comme le faisait
+# argocd-image-updater. (Le retour arriere automatique apres une
+# verification ratee, autoRollback, est reserve a Kargo Enterprise.)
+apiVersion: kargo.akuity.io/v1alpha1
+kind: ProjectConfig
+metadata:
+  # Meme nom que le Project, dans son namespace.
+  name: media
+  namespace: media
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  promotionPolicies:
+    - stageSelector:
+        name: plex
+      autoPromotionEnabled: false
+    - stageSelector:
+        name: qbittorrent
+      autoPromotionEnabled: false

@@ -1,0 +1,50 @@
+# Procedure de promotion commune aux deux Stages : ecrire le tag de la
+# nouvelle image dans charts/<app>/values.yaml, pousser sur main, puis faire
+# synchroniser l'Application ArgoCD <app>.
+#
+# Identifiants Git : Secret "github-app" du namespace media (GitHub App
+# installee sur ce seul depot, droit Contents en ecriture), cree a la main.
+apiVersion: kargo.akuity.io/v1alpha1
+kind: PromotionTask
+metadata:
+  name: monter-image
+  namespace: media
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  vars:
+    # Nom du chart ET de l'Application ArgoCD (plex, qbittorrent).
+    - name: app
+    # Doit etre identique au repoURL de la Warehouse (imageFrom le cherche).
+    - name: imageRepo
+  steps:
+    - uses: git-clone
+      config:
+        repoURL: https://github.com/muchiny/media-stack-k8s.git
+        checkout:
+          - branch: main
+            path: ./repo
+    - uses: yaml-update
+      config:
+        path: "./repo/charts/${{ vars.app }}/values.yaml"
+        updates:
+          - key: image.tag
+            value: "${{ imageFrom(vars.imageRepo).Tag }}"
+    # Sans changement (tag deja en place), le commit est saute et la suite
+    # s'execute quand meme : synchronisation et verification.
+    - uses: git-commit
+      config:
+        path: ./repo
+        message: "chore(${{ vars.app }}): image ${{ imageFrom(vars.imageRepo).Tag }} (Kargo)"
+    # Push direct sur main (pas de PR), comme argocd-image-updater avant.
+    - uses: git-push
+      config:
+        path: ./repo
+    # Pas de desiredRevision : chaque app est en targetRevision HEAD, et le
+    # commit d'une autre app rendrait sinon ce Stage "Unhealthy". Exige
+    # l'annotation kargo.akuity.io/authorized-stage sur l'Application.
+    - uses: argocd-update
+      config:
+        apps:
+          - name: "${{ vars.app }}"
+            namespace: argocd

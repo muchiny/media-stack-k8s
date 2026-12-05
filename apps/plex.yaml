@@ -5,6 +5,10 @@ metadata:
   namespace: argocd
   annotations:
     argocd.argoproj.io/sync-wave: "2"
+    # Autorise le Stage Kargo media/plex a synchroniser cette Application
+    # (etape argocd-update). Dans Git : selfHeal retirerait une annotation
+    # posee a la main.
+    kargo.akuity.io/authorized-stage: "media:plex"
 spec:
   project: default
   source:

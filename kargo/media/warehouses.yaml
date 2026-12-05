@@ -1,0 +1,53 @@
+# Warehouses : surveillent les registres et produisent un Freight par nouvelle
+# image retenue. Memes regles que l'ancienne ressource ImageUpdater
+# (apps/image-updater.yaml, supprimee lors de la bascule vers Kargo).
+#
+# Kargo 1.11+ : "allowTagsRegexes" (l'ancien "allowTags" fait echouer la
+# decouverte). Tags immuables -> cacheByTag (moins de requetes au registre).
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Warehouse
+metadata:
+  name: plex
+  namespace: media
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  # Une sortie Plex tous les quelques jours : 30 min suffisent et menagent le
+  # quota anonyme de ghcr (lscr.io y redirige).
+  interval: 30m
+  subscriptions:
+    - image:
+        repoURL: lscr.io/linuxserver/plex
+        # Tags linuxserver 1.43.6.11212-fa660d0cd-ls336 : 4 nombres, donc pas
+        # semver -> tri par date de build. Majeure figee a 1. Plancher ls331 :
+        # NewestBuild n'a aucune garde anti-retour si un tag disparait.
+        imageSelectionStrategy: NewestBuild
+        allowTagsRegexes:
+          - '^1\.[0-9]+\.[0-9]+\.[0-9]+-[0-9a-f]+-ls(33[1-9]|3[4-9][0-9]|[4-9][0-9]{2}|[1-9][0-9]{3,})$'
+        platform: linux/arm64
+        cacheByTag: true
+        discoveryLimit: 5
+---
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Warehouse
+metadata:
+  name: qbittorrent
+  namespace: media
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  interval: 30m
+  subscriptions:
+    - image:
+        repoURL: ghcr.io/qbittorrent/docker-qbittorrent-nox
+        # Tags <qbittorrent>-<revision d'image> (5.3.1-1). Pour semver, "-1"
+        # est une pre-version : la contrainte porte elle-meme un suffixe (-0)
+        # pour les accepter. Majeure figee a 5. L'expression ecarte latest,
+        # alpha et les anciens -lt1-/-lt2-.
+        imageSelectionStrategy: SemVer
+        constraint: ^5.0.0-0
+        allowTagsRegexes:
+          - '^5\.[0-9]+\.[0-9]+-[0-9]+$'
+        platform: linux/arm64
+        cacheByTag: true
+        discoveryLimit: 10

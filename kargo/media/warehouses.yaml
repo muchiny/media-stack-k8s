@@ -15,6 +15,9 @@ spec:
   # Une sortie Plex tous les quelques jours : 30 min suffisent et menagent le
   # quota anonyme de ghcr (lscr.io y redirige).
   interval: 30m
+  # Valeur par defaut, ecrite ici parce que le webhook de Kargo l'ajoute :
+  # absente de Git, ArgoCD verrait la Warehouse OutOfSync en permanence.
+  freightCreationPolicy: Automatic
   subscriptions:
     - image:
         repoURL: lscr.io/linuxserver/plex
@@ -25,6 +28,8 @@ spec:
         allowTagsRegexes:
           - '^1\.[0-9]+\.[0-9]+\.[0-9]+-[0-9a-f]+-ls(33[1-9]|3[4-9][0-9]|[4-9][0-9]{2}|[1-9][0-9]{3,})$'
         platform: linux/arm64
+        # Defaut ajoute par le webhook Kargo (meme raison que ci-dessus).
+        strictSemvers: true
         cacheByTag: true
         discoveryLimit: 5
 ---
@@ -37,6 +42,9 @@ metadata:
     argocd.argoproj.io/sync-wave: "2"
 spec:
   interval: 30m
+  # Valeur par defaut, ecrite ici parce que le webhook de Kargo l'ajoute :
+  # absente de Git, ArgoCD verrait la Warehouse OutOfSync en permanence.
+  freightCreationPolicy: Automatic
   subscriptions:
     - image:
         repoURL: ghcr.io/qbittorrent/docker-qbittorrent-nox
@@ -49,5 +57,7 @@ spec:
         allowTagsRegexes:
           - '^5\.[0-9]+\.[0-9]+-[0-9]+$'
         platform: linux/arm64
+        # Defaut ajoute par le webhook Kargo (meme raison que ci-dessus).
+        strictSemvers: true
         cacheByTag: true
         discoveryLimit: 10

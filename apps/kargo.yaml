@@ -1,0 +1,46 @@
+# Kargo : promotion GitOps des nouvelles images (remplace argocd-image-updater).
+# Surveille les registres (Warehouse), ecrit le tag dans charts/<app>/values.yaml
+# (commit sur main), fait synchroniser l'Application ArgoCD, puis verifie que
+# l'application repond (AnalysisTemplate execute par Argo Rollouts).
+#
+# Prerequis, synchronises AVANT (vague 1) : cert-manager (certificats API et
+# webhooks) et argo-rollouts (Kargo ne detecte ses CRD qu'au demarrage).
+# Pre-requis manuel : Secret kargo/kargo-api-admin (cf. plateforme/README.md).
+# Objets du projet (Warehouses, Stages...) : kargo/media/, Application kargo-media.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kargo
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  project: default
+  sources:
+    # Chart OCI public : ni "oci://" ni Secret de depot (doc ArgoCD 3.5).
+    - repoURL: ghcr.io/akuity/kargo-charts
+      chart: kargo
+      targetRevision: 1.12.8
+      helm:
+        releaseName: kargo
+        valueFiles:
+          - $values/plateforme/values/kargo.yaml
+    - repoURL: https://github.com/muchiny/media-stack-k8s.git
+      targetRevision: HEAD
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kargo
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m

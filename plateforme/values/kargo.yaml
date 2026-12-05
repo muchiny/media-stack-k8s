@@ -1,0 +1,88 @@
+# Values du chart Kargo 1.12.8 (OCI ghcr.io/akuity/kargo-charts/kargo).
+#
+# Kargo 1.12 n'a pas de base de donnees : tout son etat vit dans ses CRD
+# (donc dans le datastore k3s, sauvegarde par homelab-db-backup). La 1.13
+# ajoutera un PostgreSQL embarque (database.postgres.existingSecret) et
+# supprimera le SSH pour Git : a relire avant toute montee de version.
+
+api:
+  # Mot de passe admin et cle de signature des jetons : Secret kargo/kargo-api-admin
+  # cree a la main, JAMAIS dans Git (ADMIN_ACCOUNT_PASSWORD_HASH,
+  # ADMIN_ACCOUNT_TOKEN_SIGNING_KEY). Originaux dans
+  # /var/backups/homelab/kargo-cles/ (root 600). Cf. plateforme/README.md.
+  secret:
+    name: kargo-api-admin
+  # Les Secrets de projet (identifiants Git) sont crees a la main : l'API n'a
+  # pas besoin de pouvoir les gerer, autant reduire sa surface.
+  secretManagementEnabled: false
+  # UI/API sur le LAN : https://192.168.1.51:31444 (certificat auto-signe
+  # emis par cert-manager). Depuis Internet, la chaine forward du pare-feu
+  # nftables jette tout trafic vers 10.42.0.0/16, donc ce NodePort aussi.
+  service:
+    type: NodePort
+    nodePort: 31444
+  tls:
+    enabled: true
+    selfSignedCert: true
+  argocd:
+    # Liens profonds de l'UI Kargo vers les Applications ArgoCD.
+    urls:
+      "": https://192.168.1.51:30443
+  resources:
+    requests:
+      cpu: 20m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+
+controller:
+  argocd:
+    integrationEnabled: true
+    namespace: argocd
+  # Verifications apres promotion (AnalysisTemplate) : les AnalysisRun sont
+  # executees par Argo Rollouts, installe AVANT Kargo (apps/argo-rollouts.yaml).
+  rollouts:
+    integrationEnabled: true
+  gitClient:
+    name: Kargo
+    email: no-reply@kargo.io
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+
+# Recepteur de webhooks entrants (GitHub, registres) : inutile, les
+# Warehouses interrogent les registres (au plus toutes les 5 min), et il
+# faudrait l'exposer a Internet.
+externalWebhooksServer:
+  enabled: false
+
+# Gere les namespaces de projet et etend/restreint les droits de lecture
+# des Secrets du controleur projet par projet : a garder.
+managementController:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 48Mi
+    limits:
+      memory: 192Mi
+
+# Webhooks d'admission (validation/mutation des objets Kargo) : a garder.
+webhooksServer:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 48Mi
+    limits:
+      memory: 192Mi
+
+# CronJob horaire qui purge les anciennes Promotions et les vieux Freight.
+garbageCollector:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
